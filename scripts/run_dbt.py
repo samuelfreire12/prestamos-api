@@ -1,7 +1,7 @@
-"""Runs dbt with the database settings taken from DATABASE_URL.
+"""Runs dbt with the connection settings taken from .env.
 
 Usage:  python -m scripts.run_dbt build
-        python -m scripts.run_dbt test
+        python -m scripts.run_dbt build --target snowflake
 """
 
 import os
@@ -13,6 +13,7 @@ from pathlib import Path
 from psycopg.conninfo import conninfo_to_dict
 
 from app.config import DATABASE_URL
+from scripts.snowflake_pipeline import PRIVATE_KEY
 
 DBT_DIR = Path(__file__).parent.parent / "dbt"
 
@@ -28,6 +29,7 @@ def dbt_environment() -> dict[str, str]:
         "LOANS_DB_PASSWORD": str(db.get("password", "")),
         "LOANS_DB_NAME": str(db.get("dbname", "")),
         "LOANS_DB_SSLMODE": str(db.get("sslmode", "prefer")),
+        "LOANS_SNOWFLAKE_KEY": str(PRIVATE_KEY),
         "DBT_PROFILES_DIR": str(DBT_DIR),
     }
 

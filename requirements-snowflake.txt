@@ -1,0 +1,4 @@
+# Only for the Snowflake steps. Render and GitHub Actions do not install it.
+-r requirements-dbt.txt
+dbt-snowflake==1.12.6
+snowflake-connector-python==5.4.0

@@ -1,4 +1,4 @@
-# No secrets here: scripts/run_dbt.py fills these variables from DATABASE_URL.
+# No secrets here: scripts/run_dbt.py fills these variables from your .env file.
 loans:
   target: postgres
   outputs:
@@ -10,5 +10,16 @@ loans:
       password: "{{ env_var('LOANS_DB_PASSWORD') }}"
       dbname: "{{ env_var('LOANS_DB_NAME') }}"
       sslmode: "{{ env_var('LOANS_DB_SSLMODE') }}"
+      schema: analytics
+      threads: 4
+
+    snowflake:
+      type: snowflake
+      account: "{{ env_var('SNOWFLAKE_ACCOUNT') }}"
+      user: LOANS_BOT
+      private_key_path: "{{ env_var('LOANS_SNOWFLAKE_KEY') }}"
+      role: LOANS_ROLE
+      warehouse: LOANS_WH
+      database: LOANS
       schema: analytics
       threads: 4
