@@ -2,7 +2,7 @@
 
 API de solo lectura sobre una cartera de préstamos **con datos inventados**, hecha con FastAPI y PostgreSQL.
 
-- **Demo:** ==> Available at your primary URL https://prestamos-api-0dfe.onrender.com (si está dormida, tarda cerca de un minuto en despertar)
+- **Demo:** ==> https://prestamos-api-0dfe.onrender.com (si está dormida, tarda cerca de un minuto en despertar)
 
 ```
 Visitante ──> Render (FastAPI) ──> Neon (PostgreSQL)
