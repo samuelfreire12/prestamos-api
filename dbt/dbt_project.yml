@@ -1,0 +1,22 @@
+name: loans
+version: "1.0.0"
+profile: loans
+
+model-paths: ["models"]
+test-paths: ["tests"]
+
+vars:
+  # Last day covered by the synthetic data (same value as in scripts/load_data.py).
+  as_of_date: "2026-12-01"
+  # A loan is delinquent when it is more than this many days past due.
+  delinquency_days: 30
+
+models:
+  loans:
+    staging:
+      +materialized: view
+    marts:
+      +materialized: table
+
+flags:
+  send_anonymous_usage_stats: false

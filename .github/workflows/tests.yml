@@ -30,6 +30,7 @@ jobs:
         with:
           python-version-file: .python-version
           cache: pip
-      - run: pip install -r requirements.txt
+      - run: pip install -r requirements.txt -r requirements-dbt.txt
       - run: python -m scripts.load_data
+      - run: python -m scripts.run_dbt build
       - run: pytest -v

@@ -2,7 +2,7 @@
 
 Usage:  python -m scripts.load_data
 
-WARNING: drops and recreates the `loans` and `installments` tables on every run.
+WARNING: replaces everything in the `loans` and `installments` tables on every run.
 """
 
 import random
@@ -11,9 +11,12 @@ from pathlib import Path
 
 import psycopg
 
-from app.config import AS_OF_DATE, DATABASE_URL
+from app.config import DATABASE_URL
 
 LOAN_COUNT = 500
+# The data ends on this day. dbt measures delinquency against it (as_of_date in
+# dbt/dbt_project.yml), not against today, so results do not drift over time.
+AS_OF_DATE = date(2026, 12, 1)
 STATES = ["CA", "TX", "FL", "NY", "IL"]
 SCHEMA = Path(__file__).parent.parent / "sql" / "schema.sql"
 

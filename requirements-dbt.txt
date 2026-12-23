@@ -1,0 +1,3 @@
+# Needed to build the tables, not to serve the API, so Render does not install it.
+dbt-core==1.12.8
+dbt-postgres==1.11.0

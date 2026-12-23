@@ -1,6 +1,6 @@
 """API tests against a real database that already has the synthetic data loaded.
 
-They only read, so running them against Neon is safe.
+They need the dbt tables too. They only read, so running them against Neon is safe.
 """
 
 import pytest
@@ -44,6 +44,7 @@ def test_loan_detail_is_consistent(client):
     loan = client.get("/loans/1").json()
     assert loan["id"] == 1
     assert loan["installments_paid"] + loan["installments_overdue"] <= loan["term_months"]
+    assert (loan["installments_overdue"] > 0) == (loan["days_past_due"] > 0)
 
 
 def test_missing_loan(client):

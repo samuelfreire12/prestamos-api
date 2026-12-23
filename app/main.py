@@ -1,9 +1,12 @@
-"""Loans API: read-only endpoints over a synthetic loan portfolio."""
+"""Loans API: read-only endpoints over a synthetic loan portfolio.
+
+The `analytics` tables are built and tested by dbt (see the dbt folder).
+"""
 
 from contextlib import asynccontextmanager
 from datetime import date
 from pathlib import Path as FilePath
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import FastAPI, HTTPException, Path, Query
 from fastapi.responses import FileResponse
@@ -11,7 +14,7 @@ from psycopg.rows import dict_row
 from psycopg_pool import ConnectionPool
 from pydantic import BaseModel
 
-from app.config import AS_OF_DATE, DATABASE_URL
+from app.config import DATABASE_URL
 
 HOME_PAGE = FilePath(__file__).parent / "static" / "index.html"
 MAX_ID = 2_147_483_647  # largest value a PostgreSQL INTEGER can hold
@@ -37,7 +40,7 @@ async def lifespan(_: FastAPI):
 app = FastAPI(
     title="Loans API",
     description="Portfolio project. All loans are synthetic.",
-    version="0.2.0",
+    version="0.3.0",
     lifespan=lifespan,
 )
 
@@ -58,6 +61,8 @@ class LoanDetail(Loan):
     installments_paid: int
     installments_overdue: int
     total_paid: float
+    days_past_due: int
+    status: Literal["paid_off", "delinquent", "late", "current"]
 
 
 class StateSummary(BaseModel):
@@ -108,20 +113,13 @@ def list_loans(
 def get_loan(loan_id: Annotated[int, Path(ge=1, le=MAX_ID)]) -> LoanDetail:
     """Return one loan and its repayment progress."""
     sql = """
-        SELECT l.*,
-               COUNT(i.paid_on) AS installments_paid,
-               COUNT(*) FILTER (
-                   WHERE i.paid_on IS NULL AND i.due_on < %(as_of)s
-               ) AS installments_overdue,
-               COALESCE(SUM(i.amount) FILTER (WHERE i.paid_on IS NOT NULL), 0)
-                   AS total_paid
-        FROM loans l
-        JOIN installments i ON i.loan_id = l.id
-        WHERE l.id = %(id)s
-        GROUP BY l.id
+        SELECT loan_id AS id, state, amount, annual_rate, term_months, disbursed_on,
+               installments_paid, installments_overdue, total_paid, days_past_due, status
+        FROM analytics.fct_loans
+        WHERE loan_id = %s
     """
     with pool.connection() as conn:
-        row = conn.execute(sql, {"id": loan_id, "as_of": AS_OF_DATE}).fetchone()
+        row = conn.execute(sql, (loan_id,)).fetchone()
     if row is None:
         raise HTTPException(status_code=404, detail="Loan not found")
     return row
@@ -131,21 +129,9 @@ def get_loan(loan_id: Annotated[int, Path(ge=1, le=MAX_ID)]) -> LoanDetail:
 def summary() -> list[StateSummary]:
     """Portfolio by state. Delinquent = an unpaid installment more than 30 days late."""
     sql = """
-        WITH delinquent AS (
-            SELECT DISTINCT loan_id
-            FROM installments
-            WHERE paid_on IS NULL
-              AND due_on < %(as_of)s::date - 30
-        )
-        SELECT l.state,
-               COUNT(*)         AS loans,
-               SUM(l.amount)    AS total_amount,
-               COUNT(d.loan_id) AS delinquent_loans,
-               ROUND(100.0 * COUNT(d.loan_id) / COUNT(*), 1) AS delinquency_rate
-        FROM loans l
-        LEFT JOIN delinquent d ON d.loan_id = l.id
-        GROUP BY l.state
-        ORDER BY delinquency_rate DESC, l.state
+        SELECT state, loans, total_amount, delinquent_loans, delinquency_rate
+        FROM analytics.delinquency_by_state
+        ORDER BY delinquency_rate DESC, state
     """
     with pool.connection() as conn:
-        return conn.execute(sql, {"as_of": AS_OF_DATE}).fetchall()
+        return conn.execute(sql).fetchall()

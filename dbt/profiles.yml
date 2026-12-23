@@ -1,0 +1,14 @@
+# No secrets here: scripts/run_dbt.py fills these variables from DATABASE_URL.
+loans:
+  target: postgres
+  outputs:
+    postgres:
+      type: postgres
+      host: "{{ env_var('LOANS_DB_HOST') }}"
+      port: "{{ env_var('LOANS_DB_PORT') | int }}"
+      user: "{{ env_var('LOANS_DB_USER') }}"
+      password: "{{ env_var('LOANS_DB_PASSWORD') }}"
+      dbname: "{{ env_var('LOANS_DB_NAME') }}"
+      sslmode: "{{ env_var('LOANS_DB_SSLMODE') }}"
+      schema: analytics
+      threads: 4

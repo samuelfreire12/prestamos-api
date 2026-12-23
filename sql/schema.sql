@@ -1,8 +1,5 @@
 -- Minimal model: one loan has many installments.
-DROP TABLE IF EXISTS installments;
-DROP TABLE IF EXISTS loans;
-
-CREATE TABLE loans (
+CREATE TABLE IF NOT EXISTS loans (
     id            INTEGER PRIMARY KEY,
     state         CHAR(2)        NOT NULL,
     amount        NUMERIC(10, 2) NOT NULL CHECK (amount > 0),
@@ -11,7 +8,7 @@ CREATE TABLE loans (
     disbursed_on  DATE           NOT NULL
 );
 
-CREATE TABLE installments (
+CREATE TABLE IF NOT EXISTS installments (
     loan_id       INTEGER        NOT NULL REFERENCES loans (id),
     number        SMALLINT       NOT NULL CHECK (number > 0),
     due_on        DATE           NOT NULL,
@@ -20,4 +17,7 @@ CREATE TABLE installments (
     PRIMARY KEY (loan_id, number)
 );
 
-CREATE INDEX idx_loans_state ON loans (state, id);
+CREATE INDEX IF NOT EXISTS idx_loans_state ON loans (state, id);
+
+-- Emptied, not dropped: the dbt views depend on these tables.
+TRUNCATE loans, installments;
