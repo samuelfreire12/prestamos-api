@@ -1,16 +1,16 @@
-"""Lee la configuración del entorno. Las claves nunca van escritas en el código."""
+"""Reads settings from the environment. Secrets are never written in the code."""
 
 import os
 from datetime import date
 
 from dotenv import load_dotenv
 
-load_dotenv()  # en tu computador lee .env; en Render usa las variables del panel
+load_dotenv()  # reads .env locally; on Render the dashboard variables are used
 
 DATABASE_URL = os.environ.get("DATABASE_URL", "")
 if not DATABASE_URL:
-    raise RuntimeError("Falta DATABASE_URL. Copia .env.example como .env y complétalo.")
+    raise RuntimeError("DATABASE_URL is missing. Copy .env.example to .env and fill it in.")
 
-# Los datos inventados llegan hasta este día. La mora se calcula contra esta fecha
-# y no contra la de hoy; si no, con el tiempo todos los préstamos saldrían en mora.
-FECHA_CORTE = date(2026, 12, 1)
+# The synthetic data ends on this day. Delinquency is measured against it, not
+# against today; otherwise every open loan would look late as time goes by.
+AS_OF_DATE = date(2026, 12, 1)

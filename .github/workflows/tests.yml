@@ -1,14 +1,14 @@
-name: pruebas
+name: tests
 
 on:
   push:
   pull_request:
 
 jobs:
-  pruebas:
+  tests:
     runs-on: ubuntu-latest
 
-    # Base de datos temporal: nace y muere con cada ejecución. No toca Neon.
+    # Temporary database: created and destroyed on every run. Never touches Neon.
     services:
       postgres:
         image: postgres:16
@@ -31,5 +31,5 @@ jobs:
           python-version-file: .python-version
           cache: pip
       - run: pip install -r requirements.txt
-      - run: python -m scripts.cargar_datos
+      - run: python -m scripts.load_data
       - run: pytest -v

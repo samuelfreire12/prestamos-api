@@ -1,23 +1,23 @@
--- Modelo mínimo: un préstamo tiene muchas cuotas.
-DROP TABLE IF EXISTS cuotas;
-DROP TABLE IF EXISTS prestamos;
+-- Minimal model: one loan has many installments.
+DROP TABLE IF EXISTS installments;
+DROP TABLE IF EXISTS loans;
 
-CREATE TABLE prestamos (
-    id                 INTEGER PRIMARY KEY,
-    estado_cliente     CHAR(2)        NOT NULL,
-    monto              NUMERIC(10, 2) NOT NULL CHECK (monto > 0),
-    tasa_anual         NUMERIC(5, 2)  NOT NULL CHECK (tasa_anual >= 0),
-    plazo_meses        SMALLINT       NOT NULL CHECK (plazo_meses > 0),
-    fecha_desembolso   DATE           NOT NULL
+CREATE TABLE loans (
+    id            INTEGER PRIMARY KEY,
+    state         CHAR(2)        NOT NULL,
+    amount        NUMERIC(10, 2) NOT NULL CHECK (amount > 0),
+    annual_rate   NUMERIC(5, 2)  NOT NULL CHECK (annual_rate >= 0),
+    term_months   SMALLINT       NOT NULL CHECK (term_months > 0),
+    disbursed_on  DATE           NOT NULL
 );
 
-CREATE TABLE cuotas (
-    prestamo_id        INTEGER        NOT NULL REFERENCES prestamos (id),
-    numero             SMALLINT       NOT NULL CHECK (numero > 0),
-    fecha_vencimiento  DATE           NOT NULL,
-    valor              NUMERIC(10, 2) NOT NULL CHECK (valor > 0),
-    fecha_pago         DATE,          -- NULL = todavía no se ha pagado
-    PRIMARY KEY (prestamo_id, numero)
+CREATE TABLE installments (
+    loan_id       INTEGER        NOT NULL REFERENCES loans (id),
+    number        SMALLINT       NOT NULL CHECK (number > 0),
+    due_on        DATE           NOT NULL,
+    amount        NUMERIC(10, 2) NOT NULL CHECK (amount > 0),
+    paid_on       DATE,          -- NULL = not paid yet
+    PRIMARY KEY (loan_id, number)
 );
 
-CREATE INDEX idx_prestamos_estado ON prestamos (estado_cliente, id);
+CREATE INDEX idx_loans_state ON loans (state, id);

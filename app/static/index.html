@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Loans API: delinquency by state</title>
+<meta name="description" content="A FastAPI and PostgreSQL project over 500 synthetic loans.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='7' height='7' fill='%23c8321f'/><rect x='9' width='7' height='7' fill='%238fab9b'/><rect y='9' width='7' height='7' fill='%238fab9b'/><rect x='9' y='9' width='7' height='7' fill='%238fab9b'/></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;800&display=swap">
+<style>
+:root {
+  color-scheme: light dark;
+  --page: #f0f5f2; --ink: #14231c; --muted: #52655a; --rule: #cddad2;
+  --calm: #a9bfb2; --late: #c8321f; --brand: #0b5d43; --on-brand: #ffffff; --field: #ffffff;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #13211b; --ink: #e9f1ec; --muted: #a3b8ac; --rule: #2d4238;
+    --calm: #466154; --late: #ff7c5e; --brand: #86d8b4; --on-brand: #0e2019; --field: #1b2d25;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--page); color: var(--ink);
+  font: 1.0625rem/1.55 "Public Sans", system-ui, sans-serif;
+}
+.wrap { max-width: 1000px; margin: 0 auto; padding: 0 24px; }
+a { color: var(--brand); text-underline-offset: 3px; }
+:focus-visible { outline: 3px solid var(--brand); outline-offset: 3px; border-radius: 2px; }
+
+.top { display: flex; flex-wrap: wrap; gap: 8px 28px; align-items: baseline; padding-block: 22px; }
+.top strong { margin-right: auto; font-weight: 800; }
+
+h1 { font-size: clamp(2rem, 5.4vw, 3.5rem); line-height: 1.05; letter-spacing: -.025em; font-weight: 800; margin: 44px 0 16px; max-width: 17ch; text-wrap: balance; }
+.answer { font-size: 1.25rem; line-height: 1.45; max-width: 58ch; margin: 0 0 36px; min-height: 2.9em; }
+h2 { font-size: 1.5rem; line-height: 1.2; letter-spacing: -.01em; margin: 0 0 10px; }
+
+.legend { display: flex; flex-wrap: wrap; gap: 6px 24px; margin: 0 0 8px; padding: 0; list-style: none; color: var(--muted); font-size: .9375rem; }
+.legend i { display: inline-block; width: 11px; height: 11px; margin-right: 8px; background: var(--calm); }
+.legend .is-late i { background: var(--late); }
+
+.states { min-height: 360px; }
+.state { display: grid; grid-template-columns: 150px 1fr 92px; gap: 0 24px; align-items: center; padding: 16px 0; border-top: 1px solid var(--rule); }
+.state-name { font-weight: 600; line-height: 1.3; }
+.state-name small { display: block; font-weight: 400; font-size: .9375rem; color: var(--muted); }
+.squares { display: flex; flex-wrap: wrap; gap: 2px; }
+.squares i { width: 9px; height: 9px; background: var(--calm); }
+.squares .late { background: var(--late); }
+.rate { font-size: 1.625rem; font-weight: 800; text-align: right; font-variant-numeric: tabular-nums; }
+.message { padding: 24px 0; border-top: 1px solid var(--rule); }
+
+details { border-top: 1px solid var(--rule); padding: 14px 0; }
+summary { cursor: pointer; color: var(--brand); font-weight: 600; width: fit-content; }
+.scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; margin-top: 12px; font-variant-numeric: tabular-nums; }
+th, td { text-align: right; padding: 8px 0 8px 20px; border-bottom: 1px solid var(--rule); white-space: nowrap; }
+th:first-child, td:first-child { text-align: left; padding-left: 0; }
+th { font-weight: 600; color: var(--muted); }
+.note { color: var(--muted); font-size: .9375rem; max-width: 70ch; }
+
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; margin: 72px 0; }
+.pair p { margin: 0 0 16px; }
+form { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin: 0 0 18px; }
+label { font-weight: 600; }
+input { display: block; width: 100%; margin-top: 6px; padding: 10px 12px; font: inherit; color: inherit; background: var(--field); border: 1px solid var(--muted); border-radius: 4px; }
+button { padding: 11px 18px; font: inherit; font-weight: 600; color: var(--on-brand); background: var(--brand); border: 0; border-radius: 4px; cursor: pointer; }
+button:disabled { opacity: .6; cursor: progress; }
+.result { min-height: 7.5em; }
+
+footer.wrap { max-width: 952px; padding: 22px 0 48px; border-top: 1px solid var(--rule); }
+@media (max-width: 700px) {
+  .state { grid-template-columns: 1fr auto; gap: 10px 16px; }
+  .squares { grid-column: 1 / -1; grid-row: 2; }
+  .pair { grid-template-columns: 1fr; gap: 48px; margin: 56px 0; }
+  footer.wrap { margin: 0 24px; }
+}
+</style>
+</head>
+<body>
+<header class="wrap top">
+  <strong>Loans API</strong>
+  <a href="/docs">API docs</a>
+  <a href="https://github.com/samuelfreire12/prestamos-api">Source code</a>
+</header>
+
+<main class="wrap">
+  <h1>Which states fall behind on their loans?</h1>
+  <p class="answer" id="answer" aria-live="polite">Asking the database…</p>
+
+  <section aria-label="Delinquent loans by state">
+    <ul class="legend">
+      <li>Each square is one loan</li>
+      <li class="is-late"><i></i>More than 30 days late</li>
+      <li><i></i>All other loans</li>
+    </ul>
+    <div class="states" id="states"></div>
+    <details id="table-box" hidden>
+      <summary>See the numbers as a table</summary>
+      <div class="scroll"><table>
+        <thead><tr><th scope="col">State</th><th scope="col">Loans</th><th scope="col">Amount lent</th><th scope="col">Late loans</th><th scope="col">Late rate</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table></div>
+    </details>
+    <p class="note">The loans are synthetic, generated by a script in the repository. Lateness is measured as of December 1, 2026.</p>
+  </section>
+
+  <div class="pair">
+    <section>
+      <h2>Look up a loan</h2>
+      <form id="lookup">
+        <label>Loan number, 1 to 500
+          <input id="loan-id" type="number" min="1" max="500" value="7" required>
+        </label>
+        <button>Look up loan</button>
+      </form>
+      <div class="result" id="result" aria-live="polite"></div>
+    </section>
+    <section>
+      <h2>How it works</h2>
+      <p>This page calls the same public API you can use. FastAPI validates each request and queries PostgreSQL with parameterized SQL. The totals above come from a single query.</p>
+      <p>The API runs on Render and the database on Neon. Every push to GitHub runs the tests against a temporary PostgreSQL database.</p>
+      <p><a href="/summary">See the data behind the chart</a></p>
+    </section>
+  </div>
+</main>
+
+<footer class="wrap note">Built by <a href="https://github.com/samuelfreire12">Samuel Freire</a>, data engineer.</footer>
+
+<script>
+const STATE_NAMES = { CA: "California", TX: "Texas", FL: "Florida", NY: "New York", IL: "Illinois" };
+const nameOf = (code) => STATE_NAMES[code] || code;
+const dollars = (n) => n.toLocaleString("en-US", { style: "currency", currency: "USD", minimumFractionDigits: Number.isInteger(n) ? 0 : 2 });
+const percent = (n) => n.toFixed(1) + "%";
+const byId = (id) => document.getElementById(id);
+
+function make(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+async function getJson(path) {
+  const response = await fetch(path);
+  if (!response.ok) throw Object.assign(new Error("Request failed"), { status: response.status });
+  return response.json();
+}
+
+function drawState(s) {
+  const row = make("div", "state");
+  const name = make("div", "state-name", nameOf(s.state));
+  name.append(make("small", "", `${s.delinquent_loans} of ${s.loans} late`));
+  const squares = make("div", "squares");
+  squares.setAttribute("role", "img");
+  squares.setAttribute("aria-label", `${nameOf(s.state)}: ${s.delinquent_loans} of ${s.loans} loans are more than 30 days late`);
+  for (let i = 0; i < s.loans; i++) squares.append(make("i", i < s.delinquent_loans ? "late" : ""));
+  row.append(name, squares, make("div", "rate", percent(s.delinquency_rate)));
+  return row;
+}
+
+function drawTableRow(s) {
+  const tr = make("tr");
+  [nameOf(s.state), s.loans, dollars(s.total_amount), s.delinquent_loans, percent(s.delinquency_rate)]
+    .forEach((value) => tr.append(make("td", "", value)));
+  return tr;
+}
+
+async function loadSummary() {
+  byId("answer").textContent = "Asking the database…";
+  byId("states").replaceChildren();
+  try {
+    const states = await getJson("/summary");
+    const total = states.reduce((sum, s) => sum + s.loans, 0);
+    const late = states.reduce((sum, s) => sum + s.delinquent_loans, 0);
+    const worst = states[0];  // the API sorts by late rate, highest first
+    byId("answer").textContent =
+      `${nameOf(worst.state)} does, more than any other: ${percent(worst.delinquency_rate)} of its loans are over 30 days late. ` +
+      `Across all ${total} loans, the rate is ${percent(100 * late / total)}.`;
+    byId("states").replaceChildren(...states.map(drawState));
+    byId("rows").replaceChildren(...states.map(drawTableRow));
+    byId("table-box").hidden = false;
+  } catch {
+    byId("answer").textContent = "The loan data didn't load.";
+    const box = make("div", "message");
+    const retry = make("button", "", "Try again");
+    retry.addEventListener("click", loadSummary);
+    box.append(make("p", "", "The database may still be waking up. Wait a few seconds and try again."), retry);
+    byId("states").replaceChildren(box);
+  }
+}
+
+byId("lookup").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const button = event.target.querySelector("button");
+  const id = byId("loan-id").value;
+  const path = `/loans/${encodeURIComponent(id)}`;
+  button.disabled = true;
+  try {
+    const loan = await getJson(path);
+    const paid = `${loan.installments_paid} of ${loan.term_months} installments paid (${dollars(loan.total_paid)})`;
+    const overdue = loan.installments_overdue ? `${loan.installments_overdue} overdue` : "none overdue";
+    const link = make("a", "", `Open ${path}`);
+    link.href = path;
+    byId("result").replaceChildren(
+      make("p", "", `Loan ${loan.id}: ${dollars(loan.amount)} in ${nameOf(loan.state)}, at ${loan.annual_rate}% a year for ${loan.term_months} months.`),
+      make("p", "", `${paid}, ${overdue}.`),
+      link);
+  } catch (error) {
+    byId("result").replaceChildren(make("p", "", error.status === 404
+      ? `There is no loan ${id}. Try a number from 1 to 500.`
+      : "The loan didn't load. Wait a few seconds and look it up again."));
+  } finally {
+    button.disabled = false;
+  }
+});
+
+loadSummary();
+</script>
+</body>
+</html>

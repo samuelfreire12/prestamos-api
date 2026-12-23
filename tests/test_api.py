@@ -1,6 +1,6 @@
-"""Pruebas de la API contra una base de datos real con los datos ya cargados.
+"""API tests against a real database that already has the synthetic data loaded.
 
-Solo leen: puedes correrlas contra Neon sin dañar nada.
+They only read, so running them against Neon is safe.
 """
 
 import pytest
@@ -10,51 +10,54 @@ from app.main import app
 
 
 @pytest.fixture(scope="module")
-def cliente():
+def client():
     with TestClient(app) as c:
         yield c
 
 
-def test_salud(cliente):
-    respuesta = cliente.get("/salud")
-    assert respuesta.status_code == 200
-    assert respuesta.json() == {"estado": "ok"}
+def test_home_page(client):
+    response = client.get("/")
+    assert response.status_code == 200
+    assert "Which states fall behind" in response.text
 
 
-def test_filtra_por_estado(cliente):
-    filas = cliente.get("/prestamos", params={"estado": "CA", "limite": 100}).json()
-    assert filas
-    assert {f["estado_cliente"] for f in filas} == {"CA"}
+def test_health(client):
+    response = client.get("/health")
+    assert response.status_code == 200
+    assert response.json() == {"status": "ok"}
 
 
-def test_las_paginas_no_repiten_prestamos(cliente):
-    primera = cliente.get("/prestamos", params={"limite": 10}).json()
-    segunda = cliente.get(
-        "/prestamos", params={"limite": 10, "despues_de": primera[-1]["id"]}
-    ).json()
-    assert len(primera) == len(segunda) == 10
-    assert segunda[0]["id"] > primera[-1]["id"]
+def test_filters_by_state(client):
+    rows = client.get("/loans", params={"state": "CA", "limit": 100}).json()
+    assert rows
+    assert {row["state"] for row in rows} == {"CA"}
 
 
-def test_detalle_es_coherente(cliente):
-    p = cliente.get("/prestamos/1").json()
-    assert p["id"] == 1
-    assert p["cuotas_pagadas"] + p["cuotas_vencidas"] <= p["plazo_meses"]
+def test_pages_do_not_repeat_loans(client):
+    first = client.get("/loans", params={"limit": 10}).json()
+    second = client.get("/loans", params={"limit": 10, "after_id": first[-1]["id"]}).json()
+    assert len(first) == len(second) == 10
+    assert second[0]["id"] > first[-1]["id"]
 
 
-def test_prestamo_que_no_existe(cliente):
-    assert cliente.get("/prestamos/999999").status_code == 404
+def test_loan_detail_is_consistent(client):
+    loan = client.get("/loans/1").json()
+    assert loan["id"] == 1
+    assert loan["installments_paid"] + loan["installments_overdue"] <= loan["term_months"]
 
 
-@pytest.mark.parametrize(
-    "direccion",
-    ["/prestamos?limite=5000", "/prestamos?estado=california", "/prestamos/abc"],
-)
-def test_rechaza_datos_invalidos(cliente, direccion):
-    assert cliente.get(direccion).status_code == 422
+def test_missing_loan(client):
+    assert client.get("/loans/999999").status_code == 404
 
 
-def test_resumen_cuenta_todos_los_prestamos(cliente):
-    filas = cliente.get("/resumen").json()
-    assert sum(f["prestamos"] for f in filas) == 500
-    assert all(0 < f["porcentaje_en_mora"] < 50 for f in filas)
+@pytest.mark.parametrize("path", ["/loans?limit=5000", "/loans?state=california", "/loans/abc"])
+def test_rejects_invalid_input(client, path):
+    assert client.get(path).status_code == 422
+
+
+def test_summary_covers_every_loan(client):
+    rows = client.get("/summary").json()
+    assert sum(row["loans"] for row in rows) == 500
+    rates = [row["delinquency_rate"] for row in rows]
+    assert rates == sorted(rates, reverse=True)
+    assert all(0 < rate < 50 for rate in rates)
